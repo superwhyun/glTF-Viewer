@@ -10,6 +10,7 @@ import { useAnimation } from "@/hooks/use-animation"
 import { useSceneGraph } from "@/hooks/use-scene-graph"
 import { useMaterial } from "@/hooks/use-material"
 import { useTexture } from "@/hooks/use-texture"
+import { VRM } from "@pixiv/three-vrm"
 
 export default function Home() {
   const [modelUrl, setModelUrl] = useState<string | null>(null)
@@ -17,6 +18,7 @@ export default function Home() {
   const [fileSize, setFileSize] = useState<number>(0)
   const [modelData, setModelData] = useState<any>(null)
   const [wireframe, setWireframe] = useState<boolean>(false)
+  const [vrmData, setVrmData] = useState<VRM | null>(null)
   const [lightingConfig, setLightingConfig] = useState({
     intensity: 0.5,
     environmentEnabled: true,
@@ -42,6 +44,7 @@ export default function Home() {
     setCurrentAnimation,
     updateTime,
     resetAnimationState,
+    clearAllReferences,
     loadAnimationFile,
     currentMixer
   } = useAnimation()
@@ -76,10 +79,17 @@ export default function Home() {
     selectTexture
   } = useTexture()
 
+  // Add a function to clear model references completely
+  const clearModelReferences = useCallback(() => {
+    // This function should be used when the model is completely closed
+    // Reset all animation state including model references
+    clearAllReferences()
+  }, [clearAllReferences])
+
   const handleFileDrop = async (file: File) => {
     // Reset animation state before loading new model
     console.log('🔄 New model being loaded, resetting animation state...')
-    resetAnimationState()
+    clearModelReferences()
     
     // Revoke the old URL if it exists to prevent memory leaks
     if (modelUrl) {
@@ -169,9 +179,9 @@ export default function Home() {
   }
 
   const handleCloseModel = () => {
-    // Reset animation state when closing model
-    console.log('🔄 Model being closed, resetting animation state...')
-    resetAnimationState()
+    // Reset animation state when closing model - clear everything including model references
+    console.log('🔄 Model being closed, completely clearing animation state...')
+    clearModelReferences()
     
     if (modelUrl) {
       URL.revokeObjectURL(modelUrl)
@@ -180,6 +190,7 @@ export default function Home() {
     setFileName("")
     setFileSize(0)
     setModelData(null)
+    setVrmData(null)
     setWireframe(false)
     setLightingConfig({
       intensity: 0.5,
@@ -203,6 +214,11 @@ export default function Home() {
     extractMaterials(scene)
     await extractTextures(scene)
   }, [parseSceneGraph, extractMaterials, extractTextures])
+
+  const handleVRMLoad = useCallback((vrm: VRM) => {
+    console.log('🤖 VRM loaded in main page:', vrm)
+    setVrmData(vrm)
+  }, [])
 
   // Lighting control handlers
   const handleLightingChange = (updates: Partial<typeof lightingConfig>) => {
@@ -232,10 +248,22 @@ export default function Home() {
     onSpeedChange: changePlaybackSpeed,
     onAnimationFileDrop: async (file: File) => {
       try {
+        console.log('📁 Attempting to load animation file:', file.name)
         await loadAnimationFile(file)
+        console.log('✅ Animation file loaded successfully')
       } catch (error) {
-        console.error('Failed to load animation file:', error)
-        // Could add a toast notification here
+        console.error('❌ Failed to load animation file:', error)
+        
+        // Show user-friendly error message
+        const errorMessage = error instanceof Error 
+          ? error.message 
+          : 'Unknown error occurred while loading animation file'
+        
+        // For now, we'll log the error. In a real app, you'd show a toast notification
+        console.error('User-facing error:', `Failed to load animation: ${errorMessage}`)
+        
+        // Could implement a toast notification system here:
+        // toast.error(`Failed to load animation: ${errorMessage}`)
       }
     }
   }
@@ -322,11 +350,13 @@ export default function Home() {
             <div className="flex-1 bg-gray-100 dark:bg-gray-800 overflow-hidden min-h-0">
               <ModelViewer 
                 modelUrl={modelUrl} 
+                fileName={fileName}
                 onFileDrop={handleFileDrop}
                 wireframe={wireframe}
                 onAnimationInit={handleAnimationInit}
                 onAnimationUpdate={handleAnimationUpdate}
                 onSceneReady={handleSceneReady}
+                onVRMLoad={handleVRMLoad}
                 lightingConfig={lightingConfig}
                 isAnimationPlaying={isPlaying}
                 showPerformanceMonitor={false}
@@ -341,6 +371,7 @@ export default function Home() {
               fileName={fileName}
               fileSize={fileSize}
               modelData={modelData}
+              vrmData={vrmData}
               animationData={animationData}
               onAnimationControl={animationControls}
               sceneGraphData={sceneGraphData}

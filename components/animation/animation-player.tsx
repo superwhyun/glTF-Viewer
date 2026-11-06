@@ -34,9 +34,15 @@ export function AnimationPlayer({
   const [showAnimationMenu, setShowAnimationMenu] = useState(false)
   const [isDraggingAnimation, setIsDraggingAnimation] = useState(false)
 
+  // Handle case when no animations are available
+  const hasAnimations = animations.length > 0
+  const effectiveAnimations = hasAnimations 
+    ? animations 
+    : [{ name: "No animations available", duration: 0 }]
+  
   const currentAnimationData = useMemo(() => 
-    animations.find(anim => anim.name === currentAnimation),
-    [animations, currentAnimation]
+    hasAnimations ? animations.find(anim => anim.name === currentAnimation) : null,
+    [hasAnimations, animations, currentAnimation]
   )
   
   const isStaticPose = currentAnimation?.includes('Static Pose')
@@ -96,14 +102,7 @@ export function AnimationPlayer({
     e.target.value = ''
   }, [onAnimationFileDrop])
 
-  if (animations.length === 0) {
-    return (
-      <div className="p-4 border rounded-lg bg-card">
-        <h3 className="text-lg font-semibold mb-3">Animation Player</h3>
-        <p className="text-muted-foreground text-sm">No animations found in this model</p>
-      </div>
-    )
-  }
+
 
   return (
     <div className="p-4 border rounded-lg bg-card">
@@ -145,27 +144,35 @@ export function AnimationPlayer({
             className="w-full flex items-center justify-between p-2 border rounded bg-background hover:bg-accent"
           >
             <span className="text-sm truncate">
-              {currentAnimation || "Select Animation"}
+              {hasAnimations 
+                ? (currentAnimation || "Select Animation")
+                : "No animations available"
+              }
             </span>
             <ChevronDown className={`w-4 h-4 transition-transform ${showAnimationMenu ? "rotate-180" : ""}`} />
           </button>
           
           {showAnimationMenu && (
             <div className="absolute top-full left-0 right-0 mt-1 border rounded bg-background shadow-lg z-10">
-              {animations.map((anim) => (
+              {effectiveAnimations.map((anim, index) => (
                 <button
-                  key={anim.name}
+                  key={hasAnimations ? anim.name : `no-animation-${index}`}
                   onClick={() => {
-                    onAnimationChange(anim.name)
+                    if (hasAnimations) {
+                      onAnimationChange(anim.name)
+                    }
                     setShowAnimationMenu(false)
                   }}
-                  className={`w-full text-left p-2 text-sm hover:bg-accent ${
-                    currentAnimation === anim.name ? "bg-accent" : ""
+                  className={`w-full text-left p-2 text-sm ${
+                    hasAnimations 
+                      ? `hover:bg-accent ${currentAnimation === anim.name ? "bg-accent" : ""}`
+                      : "text-muted-foreground cursor-default"
                   }`}
+                  disabled={!hasAnimations}
                 >
                   <div className="truncate">{anim.name}</div>
                   <div className="text-xs text-muted-foreground">
-                    {formatTime(anim.duration)}
+                    {hasAnimations ? formatTime(anim.duration) : "Drop animation file above"}
                   </div>
                 </button>
               ))}
@@ -183,7 +190,9 @@ export function AnimationPlayer({
         <div className="relative">
           <div className="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded">
             <div
-              className="h-full bg-blue-500 rounded transition-all duration-100"
+              className={`h-full rounded transition-all duration-100 ${
+                hasAnimations ? "bg-blue-500" : "bg-gray-400"
+              }`}
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -199,17 +208,18 @@ export function AnimationPlayer({
             }}
             onMouseDown={() => {
               // Temporarily pause animation while dragging
-              if (isPlaying) {
+              if (isPlaying && hasAnimations) {
                 onPause()
               }
             }}
             onMouseUp={() => {
               // Resume if was playing before dragging
-              if (!isPlaying && currentTime < duration) {
+              if (!isPlaying && currentTime < duration && hasAnimations) {
                 onPlay()
               }
             }}
             className="absolute top-0 w-full h-2 bg-transparent appearance-none cursor-pointer opacity-0"
+            disabled={!hasAnimations}
           />
         </div>
       </div>
@@ -219,32 +229,52 @@ export function AnimationPlayer({
         <div className="flex items-center gap-2">
           <button
             onClick={() => onTimeChange(0)}
-            className="p-2 rounded hover:bg-accent transition-colors"
+            className={`p-2 rounded transition-colors ${
+              hasAnimations 
+                ? "hover:bg-accent" 
+                : "opacity-50 cursor-not-allowed"
+            }`}
             title="Go to start"
+            disabled={!hasAnimations}
           >
             <SkipBack className="w-4 h-4" />
           </button>
           
           <button
             onClick={isPlaying ? onPause : onPlay}
-            className="p-2 rounded hover:bg-accent transition-colors"
+            className={`p-2 rounded transition-colors ${
+              hasAnimations 
+                ? "hover:bg-accent" 
+                : "opacity-50 cursor-not-allowed"
+            }`}
             title={isPlaying ? "Pause" : "Play"}
+            disabled={!hasAnimations}
           >
             {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
           </button>
           
           <button
             onClick={onStop}
-            className="p-2 rounded hover:bg-accent transition-colors"
+            className={`p-2 rounded transition-colors ${
+              hasAnimations 
+                ? "hover:bg-accent" 
+                : "opacity-50 cursor-not-allowed"
+            }`}
             title="Stop"
+            disabled={!hasAnimations}
           >
             <Square className="w-4 h-4" />
           </button>
           
           <button
             onClick={() => onTimeChange(duration)}
-            className="p-2 rounded hover:bg-accent transition-colors"
+            className={`p-2 rounded transition-colors ${
+              hasAnimations 
+                ? "hover:bg-accent" 
+                : "opacity-50 cursor-not-allowed"
+            }`}
             title="Go to end"
+            disabled={!hasAnimations}
           >
             <SkipForward className="w-4 h-4" />
           </button>
@@ -253,13 +283,18 @@ export function AnimationPlayer({
         {/* Speed Control */}
         <div className="relative">
           <button
-            onClick={() => setShowSpeedMenu(!showSpeedMenu)}
-            className="px-3 py-1 text-sm border rounded hover:bg-accent"
+            onClick={() => hasAnimations && setShowSpeedMenu(!showSpeedMenu)}
+            className={`px-3 py-1 text-sm border rounded transition-colors ${
+              hasAnimations 
+                ? "hover:bg-accent" 
+                : "opacity-50 cursor-not-allowed"
+            }`}
+            disabled={!hasAnimations}
           >
             {playbackSpeed}x
           </button>
           
-          {showSpeedMenu && (
+          {showSpeedMenu && hasAnimations && (
             <div className="absolute bottom-full right-0 mb-1 border rounded bg-background shadow-lg">
               {speedOptions.map((speed) => (
                 <button

@@ -3,9 +3,18 @@
 import { Suspense, useEffect, useState, useRef } from "react"
 import { Canvas } from "@react-three/fiber"
 import { OrbitControls } from "@react-three/drei"
-// PassiveOrbitControls: wheel 이벤트를 passive: true로 등록
 import React from "react"
+import * as THREE from "three"
+import { VRM } from "@pixiv/three-vrm"
+import { useModelViewerDrag } from "@/hooks/use-model-viewer-drag"
+import { Model } from "./model/model"
+import { DragOverlay } from "./model/drag-overlay"
+import { LoadingOverlay } from "./model/loading-overlay"
+import { SceneLighting } from "./rendering/scene-lighting"
+import { GroundGrid } from "./rendering/ground-grid"
+import { ModelOptimizer } from "./performance/model-optimizer"
 
+// PassiveOrbitControls: wheel 이벤트를 passive: true로 등록
 function PassiveOrbitControls(props: any) {
   const controlsRef = useRef<any>(null)
   useEffect(() => {
@@ -26,22 +35,16 @@ function PassiveOrbitControls(props: any) {
   }, [])
   return <OrbitControls ref={controlsRef} {...props} />
 }
-import * as THREE from "three"
-import { useModelViewerDrag } from "@/hooks/use-model-viewer-drag"
-import { Model } from "./model/model"
-import { DragOverlay } from "./model/drag-overlay"
-import { LoadingOverlay } from "./model/loading-overlay"
-import { SceneLighting } from "./rendering/scene-lighting"
-import { GroundGrid } from "./rendering/ground-grid"
-import { ModelOptimizer } from "./performance/model-optimizer"
 
 interface ModelViewerProps {
   modelUrl: string
+  fileName?: string // Add fileName prop
   onFileDrop: (file: File) => void
   wireframe?: boolean
   onAnimationInit?: (gltf: any, mixer: any) => void
   onAnimationUpdate?: () => void
   onSceneReady?: (scene: any, gltf: any) => void
+  onVRMLoad?: (vrm: VRM) => void
   isAnimationPlaying?: boolean
   showPerformanceMonitor?: boolean
   autoAlign?: boolean
@@ -58,11 +61,13 @@ interface ModelViewerProps {
 
 export default function ModelViewer({ 
   modelUrl, 
+  fileName,
   onFileDrop, 
   wireframe = false, 
   onAnimationInit,
   onAnimationUpdate,
   onSceneReady,
+  onVRMLoad,
   isAnimationPlaying = false,
   showPerformanceMonitor = false,
   autoAlign = true,
@@ -161,11 +166,13 @@ export default function ModelViewer({
           {/* Model */}
           <Model 
             url={modelUrl} 
+            fileName={fileName}
             onLoad={handleModelLoad} 
             wireframe={wireframe}
             onAnimationInit={onAnimationInit}
             onAnimationUpdate={onAnimationUpdate}
             onSceneReady={handleSceneReady}
+            onVRMLoad={onVRMLoad}
             isAnimationPlaying={isAnimationPlaying}
             autoAlign={autoAlign}
             externalMixer={externalMixer}

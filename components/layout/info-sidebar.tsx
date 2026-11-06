@@ -10,7 +10,9 @@ import { TextureGallery } from "../materials/texture-gallery"
 import { TextureDetails } from "../materials/texture-details"
 import { LightingControls } from "../rendering/lighting-controls"
 import { ExtensionList } from "../info/extension-list"
+import { VRMMetadata } from "../vrm/vrm-metadata"
 import { MaterialInfo, TextureInfo } from "@/lib/material-utils"
+import { VRM } from "@pixiv/three-vrm"
 
 interface SceneNode {
   id: string
@@ -70,6 +72,7 @@ export function InfoSidebar({
   fileName = "", 
   fileSize = 0, 
   modelData, 
+  vrmData,
   animationData,
   onAnimationControl,
   sceneGraphData,
@@ -124,6 +127,9 @@ export function InfoSidebar({
         <div className="p-4 space-y-4 overflow-y-auto h-[calc(100%-60px)] min-h-0">
           <ModelMetadata fileName={fileName} fileSize={fileSize} modelData={modelData} />
           <StructureInfo modelData={modelData} />
+          
+          {/* VRM Metadata - only show for VRM files */}
+          {vrmData && <VRMMetadata vrm={vrmData} />}
           
           {/* Extension List */}
           <ExtensionList modelData={modelData} />

@@ -5,7 +5,7 @@ import { useThree } from "@react-three/fiber"
 import * as THREE from "three"
 
 export function ModelOptimizer() {
-  const { scene, gl, camera } = useThree()
+  const { scene, gl } = useThree()
   const optimizationApplied = useRef(false)
 
   useEffect(() => {
@@ -77,15 +77,8 @@ export function ModelOptimizer() {
       }
     })
     
-    // Camera optimization
-    if (camera instanceof THREE.PerspectiveCamera) {
-      camera.near = 0.1
-      camera.far = 1000
-      camera.updateProjectionMatrix()
-    }
-    
     optimizationApplied.current = true
-  }, [scene, gl, camera])
+  }, [scene, gl])
 
   return null
 }

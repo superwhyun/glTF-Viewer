@@ -7,14 +7,16 @@ A modern, interactive 3D model viewer for GLTF, GLB, VRM, and VRMA files built w
 ## ✨ Features
 
 ### 🎯 Core Features
-- **Multi-format Support**: GLTF, GLB, VRM, and VRMA files
+- **Multi-format Support**: GLTF, GLB, VRM, and VRMA files with native VRM support
 - **Interactive 3D Viewer**: Mouse controls for rotation, zoom, and panning
 - **Real-time Animation**: Play, pause, and control animations with speed adjustment
-- **External Animation Loading**: Drop VRMA files to apply animations to existing models
+- **External Animation Loading**: Drop VRMA files to apply VRM animations to existing models
+- **VRM Integration**: Full VRM 1.0 support with Three-VRM library
 - **Dark/Light Theme**: Toggle between dark and light themes
 
 ### 📊 Information Display
 - **Model Metadata**: File information, structure details, and performance stats
+- **VRM Metadata**: VRM-specific information (name, version, authors, license)
 - **Scene Graph Explorer**: Hierarchical tree view of 3D scene structure
 - **Material Inspector**: PBR material properties and texture gallery
 - **Extension Support**: Display used glTF extensions with categorization
@@ -102,11 +104,12 @@ glTFViewer/
 4. Adjust playback speed using the speed control
 5. Scrub through the timeline by dragging the progress bar
 
-### Loading External Animations
-1. Load a base 3D model first
+### Loading External Animations (including VRMA)
+1. Load a base 3D model first (GLTF, GLB, or VRM)
 2. In the Animation Player panel, click the small upload icon next to the title
-3. Drop or select a VRMA file containing animations
+3. Drop or select a VRMA file (for VRM models) or GLB/GLTF file containing animations
 4. The new animations will replace the existing ones and start playing automatically
+5. VRMA files are automatically detected and processed using Three-VRM for VRM models
 
 ### Exploring Model Information
 - **Model Metadata**: View file size, format, and basic information
@@ -135,15 +138,24 @@ glTFViewer/
 - **@react-three/drei** - Three.js utilities
 
 ### Future Additions
-- **@pixiv/three-vrm** - VRM 1.0 support (planned)
+- **@pixiv/three-vrm** - VRM 1.0 support (✅ implemented)
+- **VRM Expression Controls** - Facial expression manipulation
+- **VRM Look-At Controls** - Eye tracking and gaze control
 
 ## 📋 Roadmap
 
-### v0.3.0 - VRM/VRMA Support (Q3 2025)
+### v0.2.0 - VRM/VRMA Support ✅ (Completed)
 - Three-vrm library integration
 - VRM 1.0 complete support
 - VRMA animation specialized loader
 - VRM metadata display
+- Performance optimizations
+
+### v0.3.0 - Enhanced 3D Controls (Q3 2025)
+- Advanced scene graph interactions
+- Node selection and highlighting
+- Precision camera controls
+- VRM expression controls
 
 ### v0.4.0 - Material Analysis (Q4 2025)
 - Enhanced material inspector

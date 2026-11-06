@@ -24,7 +24,7 @@ export function GroundGrid({ size = 10, divisions = 10, visible = true }: Ground
     <gridHelper
       ref={gridRef}
       args={[size, divisions, centerColor, gridColor]}
-      position={[0, 0, 0]}
+      position={[0, -2, 0]}  // Move grid slightly below center
     />
   )
 }
