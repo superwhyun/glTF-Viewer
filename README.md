@@ -1,6 +1,6 @@
 # GLTF Viewer
 
-A modern, interactive 3D model viewer for GLTF, GLB, VRM, and VRMA files built with Next.js and Three.js.
+A modern, interactive 3D model viewer for GLTF, GLB, VRM, and VRMA files built with Next.js, Three.js, and Tauri v2 (macOS desktop app).
 
 ![GLTF Viewer Screenshot](https://via.placeholder.com/800x400/f5f5f5/333333?text=GLTF+Viewer)
 
@@ -13,6 +13,12 @@ A modern, interactive 3D model viewer for GLTF, GLB, VRM, and VRMA files built w
 - **External Animation Loading**: Drop VRMA files to apply VRM animations to existing models
 - **VRM Integration**: Full VRM 1.0 support with Three-VRM library
 - **Dark/Light Theme**: Toggle between dark and light themes
+
+### 🖥️ macOS Desktop App (Tauri v2)
+- **Lightweight Native Bundle**: Built with Tauri v2 (Rust + macOS WKWebView), ~11 MB `.app` / ~5 MB `.dmg`
+- **Finder Integration**: Double-click or use **Open With** for `.glb`, `.gltf`, `.vrm`, and `.vrma` files directly from Finder
+- **Multi-file `.gltf` Local Loading**: Load `.gltf` models with external `.bin` buffers and relative texture paths via a scoped local `model://` protocol
+- **Fully Offline**: Bundled Draco decoder (`public/draco/`) and HDRI environment map (`public/hdri/potsdamer_platz_1k.hdr`) with zero external CDN requirements
 
 ### 📊 Information Display
 - **Model Metadata**: File information, structure details, and performance stats
@@ -34,18 +40,27 @@ A modern, interactive 3D model viewer for GLTF, GLB, VRM, and VRMA files built w
 - **Responsive Design**: Works on desktop and mobile devices
 - **TypeScript**: Full type safety throughout the application
 
+## 📦 Download macOS App
+
+Prebuilt macOS installers (Apple Silicon / `arm64`, macOS 12.0+) are available on the [GitHub Releases](https://github.com/superwhyun/glTF-Viewer/releases/latest) page.
+
+1. Download `GLTF-Viewer-<version>-macOS-AppleSilicon.dmg` from [Releases](https://github.com/superwhyun/glTF-Viewer/releases/latest).
+2. Open the `.dmg` and drag **GLTF Viewer.app** into your `Applications` folder.
+3. Because local builds use ad-hoc signing, if macOS displays a security warning on first launch, go to **System Settings → Privacy & Security** and click **Open Anyway**.
+
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js 18+ 
+- Node.js 18+
 - pnpm (recommended) or npm
+- **For macOS desktop builds (Tauri v2)**: Rust (`rustc` / `cargo`) and Xcode Command Line Tools
 
-### Installation
+### Web App Development
 
 1. Clone the repository:
 ```bash
-git clone <repository-url>
-cd glTFViewer
+git clone https://github.com/superwhyun/glTF-Viewer.git
+cd glTF-Viewer
 ```
 
 2. Install dependencies:
@@ -63,6 +78,20 @@ npm run dev
 ```
 
 4. Open [http://localhost:3000](http://localhost:3000) in your browser
+
+### macOS Desktop App Development & Packaging
+
+1. Launch the desktop app in development mode:
+```bash
+npm run tauri:dev
+```
+
+2. Build production `.app` and `.dmg` bundles:
+```bash
+npm run tauri:build
+```
+   - `.app` bundle: `src-tauri/target/release/bundle/macos/GLTF Viewer.app`
+   - `.dmg` installer: `src-tauri/target/release/bundle/dmg/GLTF Viewer_<version>_aarch64.dmg`
 
 ## 📁 Project Structure
 
@@ -82,10 +111,12 @@ glTFViewer/
 │   ├── performance/       # Performance monitoring
 │   ├── rendering/         # Rendering controls
 │   ├── scene/             # Scene graph components
-│   └── ui/                # UI components
+│   ├── ui/                # UI components
+│   └── vrm/               # VRM / VRMA components
 ├── hooks/                 # Custom React hooks
-├── lib/                   # Utility functions
-├── public/                # Static assets
+├── lib/                   # Utility functions & desktop-bridge.ts
+├── public/                # Static assets (bundled draco/ & hdri/)
+├── src-tauri/             # Tauri v2 Rust backend, macOS Info.plist & icons
 ├── styles/                # Style files
 └── vibe-spec/             # Project specifications
 ```
@@ -136,6 +167,12 @@ glTFViewer/
 - **Three.js** - 3D graphics library
 - **@react-three/fiber** - React Three.js renderer
 - **@react-three/drei** - Three.js utilities
+- **@pixiv/three-vrm** - VRM 1.0 & VRMA support
+
+### Desktop (macOS)
+- **Tauri v2** - Lightweight native desktop wrapper (Rust + macOS WKWebView)
+- **tauri-plugin-dialog** - Native macOS file picker
+- **tauri-plugin-opener** - Open external documentation links in the default browser
 
 ### Future Additions
 - **@pixiv/three-vrm** - VRM 1.0 support (✅ implemented)
