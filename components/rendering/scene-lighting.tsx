@@ -1,7 +1,25 @@
-import { useRef, useEffect } from "react"
+import { Suspense, useRef, useEffect } from "react"
 import { useThree } from "@react-three/fiber"
 import { useEnvironment } from "@react-three/drei"
 import * as THREE from "three"
+
+function EnvironmentMap({ enabled }: { enabled: boolean }) {
+  const { scene } = useThree()
+  const envMap = useEnvironment({ files: '/hdri/potsdamer_platz_1k.hdr' })
+
+  useEffect(() => {
+    if (enabled && envMap) {
+      scene.environment = envMap
+    } else {
+      scene.environment = null
+    }
+    return () => {
+      scene.environment = null
+    }
+  }, [scene, envMap, enabled])
+
+  return null
+}
 
 interface SceneLightingProps {
   intensity?: number
@@ -20,20 +38,6 @@ export function SceneLighting({
 }: SceneLightingProps) {
   const ambientRef = useRef<THREE.AmbientLight>(null)
   const directionalRef = useRef<THREE.DirectionalLight>(null)
-  const { scene } = useThree()
-  
-  // Use environment map if enabled
-  const envMap = useEnvironment({ preset: environmentEnabled ? 'city' : undefined })
-  
-  useEffect(() => {
-    if (environmentEnabled && envMap) {
-      scene.environment = envMap
-      scene.background = null // Don't use as background, only for lighting
-    } else {
-      scene.environment = null
-      scene.background = null
-    }
-  }, [scene, envMap, environmentEnabled])
 
   // Convert color temperature to RGB color
   const temperatureToColor = (kelvin: number): THREE.Color => {
@@ -87,6 +91,10 @@ export function SceneLighting({
 
   return (
     <>
+      <Suspense fallback={null}>
+        <EnvironmentMap enabled={environmentEnabled} />
+      </Suspense>
+
       {/* Ambient Light */}
       <ambientLight
         ref={ambientRef}

@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback } from "react"
 import { Play, Pause, Square, SkipBack, SkipForward, ChevronDown, Upload } from "lucide-react"
+import { isTauriEnv, openModelFileDialog } from "@/lib/desktop-bridge"
 
 interface AnimationPlayerProps {
   animations: Array<{ name: string; duration: number }>
@@ -14,6 +15,7 @@ interface AnimationPlayerProps {
   onTimeChange: (time: number) => void
   onSpeedChange: (speed: number) => void
   onAnimationFileDrop?: (file: File) => void
+  onAnimationPathDrop?: (filePath: string) => void
 }
 
 export function AnimationPlayer({
@@ -28,7 +30,8 @@ export function AnimationPlayer({
   onAnimationChange,
   onTimeChange,
   onSpeedChange,
-  onAnimationFileDrop
+  onAnimationFileDrop,
+  onAnimationPathDrop
 }: AnimationPlayerProps) {
   const [showSpeedMenu, setShowSpeedMenu] = useState(false)
   const [showAnimationMenu, setShowAnimationMenu] = useState(false)
@@ -104,34 +107,58 @@ export function AnimationPlayer({
 
 
 
+  const handleDesktopAnimationBrowse = useCallback(async () => {
+    const selectedPath = await openModelFileDialog("Open Animation File")
+    if (selectedPath && onAnimationPathDrop) {
+      onAnimationPathDrop(selectedPath)
+    }
+  }, [onAnimationPathDrop])
+
+
+
   return (
-    <div className="p-4 border rounded-lg bg-card">
+    <div className="p-4 border rounded-lg bg-card" data-animation-dropzone="true">
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-lg font-semibold">Animation Player</h3>
         
         {/* Animation Drop Zone */}
-        {onAnimationFileDrop && (
+        {(onAnimationFileDrop || onAnimationPathDrop) && (
           <div className="relative">
-            <div
-              className={`w-8 h-8 border-2 border-dashed rounded flex items-center justify-center cursor-pointer transition-colors ${
-                isDraggingAnimation
-                  ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                  : 'border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500'
-              }`}
-              onDragOver={handleAnimationDragOver}
-              onDragLeave={handleAnimationDragLeave}
-              onDrop={handleAnimationDrop}
-              title="Drop animation file here or click to select"
-            >
-              <Upload className="w-4 h-4 text-gray-400" />
-              <input
-                type="file"
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                accept=".glb,.gltf,.vrm,.vrma"
-                onChange={handleAnimationFileInput}
-                title="Select animation file"
-              />
-            </div>
+            {isTauriEnv() && onAnimationPathDrop ? (
+              <button
+                type="button"
+                onClick={() => void handleDesktopAnimationBrowse()}
+                className={`w-8 h-8 border-2 border-dashed rounded flex items-center justify-center cursor-pointer transition-colors ${
+                  isDraggingAnimation
+                    ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                    : 'border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500'
+                }`}
+                title="Drop animation file here or click to select"
+              >
+                <Upload className="w-4 h-4 text-gray-400" />
+              </button>
+            ) : (
+              <div
+                className={`w-8 h-8 border-2 border-dashed rounded flex items-center justify-center cursor-pointer transition-colors ${
+                  isDraggingAnimation
+                    ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                    : 'border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500'
+                }`}
+                onDragOver={handleAnimationDragOver}
+                onDragLeave={handleAnimationDragLeave}
+                onDrop={handleAnimationDrop}
+                title="Drop animation file here or click to select"
+              >
+                <Upload className="w-4 h-4 text-gray-400" />
+                <input
+                  type="file"
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  accept=".glb,.gltf,.vrm,.vrma"
+                  onChange={handleAnimationFileInput}
+                  title="Select animation file"
+                />
+              </div>
+            )}
           </div>
         )}
       </div>

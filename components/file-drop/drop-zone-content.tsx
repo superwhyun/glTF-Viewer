@@ -1,14 +1,28 @@
 import { FileIcon, UploadIcon } from "lucide-react"
 import { useFileDrop } from "@/hooks/use-file-drop"
+import { isTauriEnv, openModelFileDialog } from "@/lib/desktop-bridge"
 
 interface DropZoneContentProps {
   isDragging: boolean
   error: string | null
   onFileDrop: (file: File) => void
+  onFilePathSelect?: (filePath: string) => void
 }
 
-export function DropZoneContent({ isDragging, error, onFileDrop }: DropZoneContentProps) {
+export function DropZoneContent({
+  isDragging,
+  error,
+  onFileDrop,
+  onFilePathSelect,
+}: DropZoneContentProps) {
   const { handleFileChange } = useFileDrop()
+
+  const handleDesktopBrowse = async () => {
+    const selectedPath = await openModelFileDialog("Open 3D Model")
+    if (selectedPath && onFilePathSelect) {
+      onFilePathSelect(selectedPath)
+    }
+  }
 
   return (
     <div className="flex flex-col items-center text-center">
@@ -30,15 +44,25 @@ export function DropZoneContent({ isDragging, error, onFileDrop }: DropZoneConte
 
       <div className="flex items-center">
         <span className="text-sm text-gray-500 dark:text-gray-400 mr-2">or</span>
-        <label className="cursor-pointer text-sm text-blue-500 hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300">
-          browse files
-          <input
-            type="file"
-            className="hidden"
-            accept=".gltf,.glb,.vrm,.vrma,model/gltf-binary,model/gltf+json"
-            onChange={(e) => handleFileChange(e, onFileDrop)}
-          />
-        </label>
+        {isTauriEnv() && onFilePathSelect ? (
+          <button
+            type="button"
+            onClick={() => void handleDesktopBrowse()}
+            className="cursor-pointer text-sm text-blue-500 hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300"
+          >
+            browse files
+          </button>
+        ) : (
+          <label className="cursor-pointer text-sm text-blue-500 hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300">
+            browse files
+            <input
+              type="file"
+              className="hidden"
+              accept=".gltf,.glb,.vrm,.vrma,model/gltf-binary,model/gltf+json"
+              onChange={(e) => handleFileChange(e, onFileDrop)}
+            />
+          </label>
+        )}
       </div>
     </div>
   )

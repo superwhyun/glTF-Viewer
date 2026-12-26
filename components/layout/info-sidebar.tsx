@@ -149,6 +149,7 @@ export function InfoSidebar({
               onTimeChange={onAnimationControl?.onTimeChange || (() => {})}
               onSpeedChange={onAnimationControl?.onSpeedChange || (() => {})}
               onAnimationFileDrop={onAnimationControl?.onAnimationFileDrop}
+              onAnimationPathDrop={onAnimationControl?.onAnimationPathDrop}
             />
           )}
           

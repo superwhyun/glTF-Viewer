@@ -1,0 +1,73 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "GLTF Viewer",
+  "version": "0.1.0",
+  "identifier": "com.gltfviewer.app",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:3000",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../out"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "GLTF Viewer",
+        "width": 1400,
+        "height": 900,
+        "minWidth": 960,
+        "minHeight": 640,
+        "resizable": true,
+        "dragDropEnabled": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data: model: http://model.localhost; img-src 'self' blob: data: model: http://model.localhost; connect-src 'self' blob: data: model: http://model.localhost; worker-src 'self' blob:;"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "12.0"
+    },
+    "fileAssociations": [
+      {
+        "ext": ["glb"],
+        "name": "GLB 3D Model",
+        "description": "Binary glTF 3D Model",
+        "mimeType": "model/gltf-binary",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["gltf"],
+        "name": "glTF 3D Model",
+        "description": "glTF 3D Model",
+        "mimeType": "model/gltf+json",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["vrm"],
+        "name": "VRM Avatar Model",
+        "description": "VRM 3D Avatar Model",
+        "mimeType": "model/gltf-binary",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["vrma"],
+        "name": "VRM Animation",
+        "description": "VRM Animation Clip",
+        "mimeType": "model/gltf-binary",
+        "role": "Viewer"
+      }
+    ]
+  }
+}

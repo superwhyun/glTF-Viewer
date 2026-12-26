@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>UTImportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key>
+      <string>org.khronos.gltf-binary</string>
+      <key>UTTypeDescription</key>
+      <string>Binary glTF 3D Model</string>
+      <key>UTTypeConformsTo</key>
+      <array>
+        <string>public.data</string>
+        <string>public.3d-content</string>
+      </array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key>
+        <array>
+          <string>glb</string>
+        </array>
+        <key>public.mime-type</key>
+        <array>
+          <string>model/gltf-binary</string>
+        </array>
+      </dict>
+    </dict>
+    <dict>
+      <key>UTTypeIdentifier</key>
+      <string>org.khronos.gltf</string>
+      <key>UTTypeDescription</key>
+      <string>glTF 3D Model</string>
+      <key>UTTypeConformsTo</key>
+      <array>
+        <string>public.json</string>
+        <string>public.3d-content</string>
+      </array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key>
+        <array>
+          <string>gltf</string>
+        </array>
+        <key>public.mime-type</key>
+        <array>
+          <string>model/gltf+json</string>
+        </array>
+      </dict>
+    </dict>
+    <dict>
+      <key>UTTypeIdentifier</key>
+      <string>dev.vrm.model</string>
+      <key>UTTypeDescription</key>
+      <string>VRM 3D Avatar Model</string>
+      <key>UTTypeConformsTo</key>
+      <array>
+        <string>org.khronos.gltf-binary</string>
+        <string>public.data</string>
+      </array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key>
+        <array>
+          <string>vrm</string>
+        </array>
+      </dict>
+    </dict>
+    <dict>
+      <key>UTTypeIdentifier</key>
+      <string>dev.vrm.animation</string>
+      <key>UTTypeDescription</key>
+      <string>VRM Animation Clip</string>
+      <key>UTTypeConformsTo</key>
+      <array>
+        <string>org.khronos.gltf-binary</string>
+        <string>public.data</string>
+      </array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key>
+        <array>
+          <string>vrma</string>
+        </array>
+      </dict>
+    </dict>
+  </array>
+</dict>
+</plist>

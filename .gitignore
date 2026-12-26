@@ -120,3 +120,6 @@ test-models/
 # Runtime generated files
 public/sitemap.xml
 public/robots.txt
+
+# Tauri build output
+src-tauri/target/

@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef } from "react"
 import * as THREE from "three"
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
+import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js"
 import * as ThreeVRM from "@pixiv/three-vrm"
 
 interface Animation {
@@ -459,10 +460,10 @@ export function useAnimation() {
     }
   }, [currentAnimation])
 
-  // Add function to load external animation file (including VRMA) - now adds instead of replacing
-  const loadAnimationFile = useCallback(async (file: File) => {
-    console.log('=== 🔄 loadAnimationFile called ===')
-    console.log('📁 File:', file.name)
+  // Load external animation from URL (works for both blob: URLs and Tauri model:// URLs)
+  const loadAnimationFromUrl = useCallback(async (url: string, fileName: string, shouldRevokeUrl = false) => {
+    console.log('=== 🔄 loadAnimationFromUrl called ===')
+    console.log('📁 File:', fileName)
     console.log('🔍 Current model reference:', currentModelRef.current)
     console.log('🔍 Model reference details:')
     console.log('  - isObject3D:', currentModelRef.current?.isObject3D)
@@ -486,12 +487,15 @@ export function useAnimation() {
     }
 
     try {
-      console.log('🔄 Loading animation file:', file.name)
+      console.log('🔄 Loading animation file:', fileName)
       
       const loader = new GLTFLoader()
+      const dracoLoader = new DRACOLoader()
+      dracoLoader.setDecoderPath('/draco/')
+      loader.setDRACOLoader(dracoLoader)
       
       // Check if this is a VRMA file and we have a VRM model
-      const isVRMA = file.name.toLowerCase().endsWith('.vrma')
+      const isVRMA = fileName.toLowerCase().endsWith('.vrma')
       const hasVRM = currentVRMRef.current !== null
       
       if (isVRMA) {
@@ -504,8 +508,8 @@ export function useAnimation() {
             console.log('✅ Registered VRMAnimationLoaderPlugin directly')
           }
           // Method 2: Try as a default export
-          else if (ThreeVRM.default && ThreeVRM.default.VRMAnimationLoaderPlugin) {
-            loader.register((parser) => new ThreeVRM.default.VRMAnimationLoaderPlugin(parser))
+          else if ((ThreeVRM as any).default && (ThreeVRM as any).default.VRMAnimationLoaderPlugin) {
+            loader.register((parser) => new (ThreeVRM as any).default.VRMAnimationLoaderPlugin(parser))
             console.log('✅ Registered VRMAnimationLoaderPlugin from default')
           }
           // Method 3: Try accessing from the namespace
@@ -518,14 +522,18 @@ export function useAnimation() {
         }
       }
       
-      const url = URL.createObjectURL(file)
+      const cleanup = () => {
+        dracoLoader.dispose()
+        if (shouldRevokeUrl) {
+          URL.revokeObjectURL(url)
+        }
+      }
       
       return new Promise<void>((resolve, reject) => {
         loader.load(
           url,
           (gltf) => {
-            // Clean up URL
-            URL.revokeObjectURL(url)
+            cleanup()
             
             let newAnimationClips: THREE.AnimationClip[] = []
             
@@ -867,7 +875,7 @@ export function useAnimation() {
           },
           (error) => {
             console.error('❌ Error loading animation file:', error)
-            URL.revokeObjectURL(url)
+            cleanup()
             reject(error)
           }
         )
@@ -877,6 +885,12 @@ export function useAnimation() {
       throw error
     }
   }, [animations, playbackSpeed]) // Add animations to dependencies
+
+  // Add function to load external animation file (including VRMA) - now adds instead of replacing
+  const loadAnimationFile = useCallback(async (file: File) => {
+    const url = URL.createObjectURL(file)
+    return loadAnimationFromUrl(url, file.name, true)
+  }, [loadAnimationFromUrl])
 
   return {
     animations,
@@ -896,6 +910,7 @@ export function useAnimation() {
     resetAnimationState,
     clearAllReferences,
     loadAnimationFile,
+    loadAnimationFromUrl,
     currentMixer: mixerRef.current // Export current mixer
   }
 }

@@ -11,7 +11,7 @@ interface VRMModelProps {
 
 export function VRMModel({ url, onLoad, onError }: VRMModelProps) {
   const vrmRef = useRef<VRM>()
-  const { scene, animations } = useGLTF(url, true, true, (loader) => {
+  const { scene, animations } = useGLTF(url, '/draco/', true, (loader) => {
     // Install VRM plugin to the GLTF loader
     loader.register((parser) => new VRMLoaderPlugin(parser))
   })

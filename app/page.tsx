@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useCallback } from "react"
+import { useState, useCallback, useEffect, useRef } from "react"
 import ModelViewer from "@/components/model-viewer"
 import FileDropZone from "@/components/file-drop-zone"
 import { InfoSidebar } from "@/components/layout/info-sidebar"
@@ -11,6 +11,14 @@ import { useSceneGraph } from "@/hooks/use-scene-graph"
 import { useMaterial } from "@/hooks/use-material"
 import { useTexture } from "@/hooks/use-texture"
 import { VRM } from "@pixiv/three-vrm"
+import {
+  isTauriEnv,
+  isSupportedModelPath,
+  prepareLocalModel,
+  takePendingOpenFiles,
+  listenOpenFiles,
+  listenNativeFileDrop,
+} from "@/lib/desktop-bridge"
 
 export default function Home() {
   const [modelUrl, setModelUrl] = useState<string | null>(null)
@@ -26,6 +34,11 @@ export default function Home() {
     directionalLightEnabled: true,
     colorTemperature: 6500
   })
+  const [nativeDragging, setNativeDragging] = useState<boolean>(false)
+  const modelUrlRef = useRef<string | null>(null)
+  modelUrlRef.current = modelUrl
+  const loadRequestIdRef = useRef<number>(0)
+  const lastOpenedRef = useRef<{ path: string; at: number } | null>(null)
   
   // Use animation hook at the top level
   const {
@@ -46,6 +59,7 @@ export default function Home() {
     resetAnimationState,
     clearAllReferences,
     loadAnimationFile,
+    loadAnimationFromUrl,
     currentMixer
   } = useAnimation()
 
@@ -91,8 +105,8 @@ export default function Home() {
     console.log('🔄 New model being loaded, resetting animation state...')
     clearModelReferences()
     
-    // Revoke the old URL if it exists to prevent memory leaks
-    if (modelUrl) {
+    // Revoke the old blob URL if it exists to prevent memory leaks
+    if (modelUrl && modelUrl.startsWith("blob:")) {
       URL.revokeObjectURL(modelUrl)
     }
 
@@ -178,12 +192,158 @@ export default function Home() {
     }
   }
 
+  const handleLocalFilePath = useCallback(async (
+    filePath: string,
+    options?: { asAnimation?: boolean }
+  ) => {
+    if (!isSupportedModelPath(filePath)) {
+      console.warn('⚠️ Unsupported file type:', filePath)
+      return
+    }
+
+    const now = Date.now()
+    if (
+      !options?.asAnimation &&
+      lastOpenedRef.current &&
+      lastOpenedRef.current.path === filePath &&
+      now - lastOpenedRef.current.at < 500
+    ) {
+      return
+    }
+    if (!options?.asAnimation) {
+      lastOpenedRef.current = { path: filePath, at: now }
+    }
+
+    const requestId = ++loadRequestIdRef.current
+
+    try {
+      const prepared = await prepareLocalModel(filePath)
+      if (requestId !== loadRequestIdRef.current) {
+        return
+      }
+
+      const isVrmaFile = prepared.fileName.toLowerCase().endsWith('.vrma')
+      const shouldLoadAsAnimation =
+        Boolean(options?.asAnimation) || (Boolean(modelUrlRef.current) && isVrmaFile)
+
+      if (shouldLoadAsAnimation) {
+        console.log('🎭 Loading local animation file:', prepared.fileName)
+        await loadAnimationFromUrl(prepared.url, prepared.fileName, false)
+        return
+      }
+
+      console.log('🔄 Loading local model via desktop bridge:', prepared.fileName)
+      clearModelReferences()
+
+      if (modelUrlRef.current && modelUrlRef.current.startsWith("blob:")) {
+        URL.revokeObjectURL(modelUrlRef.current)
+      }
+
+      setVrmData(null)
+      setModelUrl(prepared.url)
+      setFileName(prepared.fileName)
+      setFileSize(prepared.fileSize)
+      setModelData(prepared.modelData)
+    } catch (error) {
+      console.error('❌ Failed to open local file:', filePath, error)
+    }
+  }, [clearModelReferences, loadAnimationFromUrl])
+
+  const handleLocalFilePathRef = useRef(handleLocalFilePath)
+  handleLocalFilePathRef.current = handleLocalFilePath
+
+  // Subscribe to Tauri desktop events once on mount (Finder open-with, cold launch queue, native drag & drop)
+  useEffect(() => {
+    if (!isTauriEnv()) return
+
+    let active = true
+    let unlistenOpen: (() => void) | null = null
+    let unlistenDrop: (() => void) | null = null
+
+    const openIncomingPaths = async (paths: string[]) => {
+      const supported = paths.filter(isSupportedModelPath)
+      if (supported.length === 0) return
+
+      // If multiple files arrive together (e.g. a VRM and a VRMA), load primary model first
+      const primaryModel = supported.find((p) => !p.toLowerCase().endsWith('.vrma'))
+      if (primaryModel) {
+        await handleLocalFilePathRef.current(primaryModel)
+      } else {
+        await handleLocalFilePathRef.current(supported[0])
+      }
+    }
+
+    void (async () => {
+      try {
+        // Register event listeners BEFORE draining pending cold-launch files to prevent race windows
+        const openUnlisten = await listenOpenFiles((paths) => {
+          void openIncomingPaths(paths)
+        })
+        if (!active) {
+          openUnlisten()
+          return
+        }
+        unlistenOpen = openUnlisten
+
+        const dropUnlisten = await listenNativeFileDrop({
+          onEnter: () => setNativeDragging(true),
+          onLeave: () => setNativeDragging(false),
+          onDrop: (paths, position) => {
+            setNativeDragging(false)
+            const supported = paths.filter(isSupportedModelPath)
+            if (supported.length === 0) return
+
+            let droppedOnAnimationZone = false
+            if (position && typeof document !== "undefined") {
+              const dpr = window.devicePixelRatio || 1
+              const candidates: Array<[number, number]> = [
+                [position.x, position.y],
+                [position.x / dpr, position.y / dpr],
+              ]
+              for (const [cx, cy] of candidates) {
+                const el = document.elementFromPoint(cx, cy)
+                if (el?.closest('[data-animation-dropzone="true"]')) {
+                  droppedOnAnimationZone = true
+                  break
+                }
+              }
+            }
+
+            if (droppedOnAnimationZone && modelUrlRef.current) {
+              void handleLocalFilePathRef.current(supported[0], { asAnimation: true })
+            } else {
+              void openIncomingPaths(supported)
+            }
+          },
+        })
+        if (!active) {
+          dropUnlisten()
+          return
+        }
+        unlistenDrop = dropUnlisten
+
+        const pending = await takePendingOpenFiles()
+        if (active && pending.length > 0) {
+          await openIncomingPaths(pending)
+        }
+      } catch (error) {
+        console.error('❌ Failed to initialize Tauri desktop listeners:', error)
+      }
+    })()
+
+    return () => {
+      active = false
+      if (unlistenOpen) unlistenOpen()
+      if (unlistenDrop) unlistenDrop()
+    }
+  }, [])
+
   const handleCloseModel = () => {
     // Reset animation state when closing model - clear everything including model references
     console.log('🔄 Model being closed, completely clearing animation state...')
     clearModelReferences()
     
-    if (modelUrl) {
+    if (modelUrl && modelUrl.startsWith("blob:")) {
       URL.revokeObjectURL(modelUrl)
     }
     setModelUrl(null)
@@ -265,6 +425,9 @@ export default function Home() {
         // Could implement a toast notification system here:
         // toast.error(`Failed to load animation: ${errorMessage}`)
       }
+    },
+    onAnimationPathDrop: async (filePath: string) => {
+      await handleLocalFilePath(filePath, { asAnimation: true })
     }
   }
 
@@ -321,7 +484,11 @@ export default function Home() {
           <h1 className="text-3xl font-bold mb-6 text-center">
             3D Model Viewer (GLTF/GLB/VRM/VRMA)
           </h1>
-          <FileDropZone onFileDrop={handleFileDrop} />
+          <FileDropZone
+            onFileDrop={handleFileDrop}
+            onFilePathSelect={(filePath) => void handleLocalFilePath(filePath)}
+            externalIsDragging={nativeDragging}
+          />
           <footer className="mt-8 text-center text-sm text-gray-500 dark:text-gray-400">
             <p>Drag and drop a GLTF, GLB, VRM, or VRMA file to view it in 3D</p>
             <p className="mt-1">Use mouse to rotate, scroll to zoom, and right-click to pan</p>
@@ -347,7 +514,7 @@ export default function Home() {
             </div>
 
             {/* 3D Viewer */}
-            <div className="flex-1 bg-gray-100 dark:bg-gray-800 overflow-hidden min-h-0">
+            <div className={`flex-1 bg-gray-100 dark:bg-gray-800 overflow-hidden min-h-0 ${nativeDragging ? "ring-2 ring-inset ring-blue-500" : ""}`}>
               <ModelViewer 
                 modelUrl={modelUrl} 
                 fileName={fileName}

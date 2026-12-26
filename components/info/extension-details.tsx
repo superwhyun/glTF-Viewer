@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { GLTFExtension, EXTENSION_DATABASE } from "@/lib/extension-utils"
+import { openExternalUrl } from "@/lib/desktop-bridge"
 
 interface ExtensionDetailsProps {
   extension: GLTFExtension
@@ -24,7 +25,9 @@ export function ExtensionDetails({ extension }: ExtensionDetailsProps) {
             variant="link"
             size="sm"
             className="h-auto p-0 text-xs"
-            onClick={() => window.open(info.documentation, '_blank')}
+            onClick={() => {
+              void openExternalUrl(info.documentation)
+            }}
           >
             View Documentation
           </Button>

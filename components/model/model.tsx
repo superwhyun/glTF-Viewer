@@ -24,21 +24,19 @@ export function Model({ url, fileName, onLoad, wireframe = false, onAnimationIni
   
   // Check if file is VRM - use fileName if available, fallback to URL
   useEffect(() => {
-    const fileToCheck = fileName || url
-    const isVRM = fileToCheck.includes('.vrm') || fileToCheck.toLowerCase().includes('.vrm')
+    const fileToCheck = (fileName || url).split('?')[0].toLowerCase()
+    const isVRM = fileToCheck.endsWith('.vrm')
     console.log('🔍 VRM detection:', {
       fileName,
       url,
       fileToCheck,
-      containsVRM: fileToCheck.includes('.vrm'),
-      containsVRMLower: fileToCheck.toLowerCase().includes('.vrm'),
       isVRM
     })
     setIsVRMFile(isVRM)
   }, [url, fileName])
   
-  // Load with VRM plugin if VRM file
-  const gltf = useGLTF(url, true, true, isVRMFile ? (loader) => {
+  // Load with bundled local Draco decoder and VRM plugin if VRM file
+  const gltf = useGLTF(url, '/draco/', true, isVRMFile ? (loader) => {
     loader.register((parser) => new ThreeVRM.VRMLoaderPlugin(parser))
   } : undefined)
   
@@ -52,150 +50,29 @@ export function Model({ url, fileName, onLoad, wireframe = false, onAnimationIni
   
   const optimizedScene = useMemo(() => {
     if (!scene) return null
-    
-    // If model has animations, use original scene to preserve animation bindings
-    if (hasAnimations) {
-      // Apply optimizations directly to the original scene
-      scene.traverse((child: any) => {
-        if (child.isMesh) {
-          // Enable frustum culling
-          child.frustumCulled = true
-          
-          // Optimize geometry
-          if (child.geometry) {
-            child.geometry.computeBoundingBox()
-            child.geometry.computeBoundingSphere()
-          }
-          
-          // Optimize materials
-          if (child.material) {
-            const materials = Array.isArray(child.material) ? child.material : [child.material]
-            materials.forEach((material: any) => {
-              // Enable material caching
-              material.needsUpdate = false
-              
-              // Optimize shadow settings  
-              material.shadowSide = THREE.FrontSide
-              
-              // Safely optimize textures
-              const optimizeTexture = (texture: any) => {
-                if (!texture) return
-                
-                try {
-                  // For sRGB textures, ensure proper format
-                  if (texture.encoding === THREE.sRGBEncoding) {
-                    texture.format = THREE.RGBAFormat
-                    texture.type = THREE.UnsignedByteType
-                    // Disable mipmaps for sRGB textures to prevent GL errors
-                    texture.generateMipmaps = false
-                    texture.minFilter = THREE.LinearFilter
-                    texture.magFilter = THREE.LinearFilter
-                  } else {
-                    // For non-sRGB textures, check format compatibility
-                    if (texture.format === THREE.RGBFormat) {
-                      // RGB format often causes issues with mipmaps
-                      texture.generateMipmaps = false
-                      texture.minFilter = THREE.LinearFilter
-                    } else {
-                      // Safe to use mipmaps for RGBA format
-                      texture.generateMipmaps = true
-                      texture.minFilter = THREE.LinearMipmapLinearFilter
-                    }
-                    texture.magFilter = THREE.LinearFilter
-                  }
-                  
-                  // Set wrapping
-                  texture.wrapS = THREE.ClampToEdgeWrapping
-                  texture.wrapT = THREE.ClampToEdgeWrapping
-                } catch (error) {
-                  // Silently handle texture optimization errors
-                  console.warn('Texture optimization failed:', error)
-                }
-              }
-              
-              // Apply to all texture types
-              ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'].forEach(key => {
-                optimizeTexture(material[key])
-              })
-            })
-          }
+
+    const targetScene = hasAnimations ? scene : scene.clone()
+
+    targetScene.traverse((child: any) => {
+      if (child.isMesh) {
+        // Avoid frustum-culling SkinnedMeshes whose animated bounds can leave bind-pose bounds
+        child.frustumCulled = !child.isSkinnedMesh
+
+        if (child.geometry) {
+          child.geometry.computeBoundingBox()
+          child.geometry.computeBoundingSphere()
         }
-      })
-      
-      return scene
-    } else {
-      // For non-animated models, use cloned scene for safety
-      const clonedScene = scene.clone()
-      
-      // Apply performance optimizations to cloned scene
-      clonedScene.traverse((child: any) => {
-        if (child.isMesh) {
-          // Enable frustum culling
-          child.frustumCulled = true
-          
-          // Optimize geometry
-          if (child.geometry) {
-            child.geometry.computeBoundingBox()
-            child.geometry.computeBoundingSphere()
-          }
-          
-          // Optimize materials
-          if (child.material) {
-            const materials = Array.isArray(child.material) ? child.material : [child.material]
-            materials.forEach((material: any) => {
-              // Enable material caching
-              material.needsUpdate = false
-              
-              // Optimize shadow settings
-              material.shadowSide = THREE.FrontSide
-              
-              // Safely optimize textures
-              const optimizeTexture = (texture: any) => {
-                if (!texture) return
-                
-                try {
-                  // For sRGB textures, ensure proper format
-                  if (texture.encoding === THREE.sRGBEncoding) {
-                    texture.format = THREE.RGBAFormat
-                    texture.type = THREE.UnsignedByteType
-                    // Disable mipmaps for sRGB textures to prevent GL errors
-                    texture.generateMipmaps = false
-                    texture.minFilter = THREE.LinearFilter
-                    texture.magFilter = THREE.LinearFilter
-                  } else {
-                    // For non-sRGB textures, check format compatibility
-                    if (texture.format === THREE.RGBFormat) {
-                      // RGB format often causes issues with mipmaps
-                      texture.generateMipmaps = false
-                      texture.minFilter = THREE.LinearFilter
-                    } else {
-                      // Safe to use mipmaps for RGBA format
-                      texture.generateMipmaps = true
-                      texture.minFilter = THREE.LinearMipmapLinearFilter
-                    }
-                    texture.magFilter = THREE.LinearFilter
-                  }
-                  
-                  // Set wrapping
-                  texture.wrapS = THREE.ClampToEdgeWrapping
-                  texture.wrapT = THREE.ClampToEdgeWrapping
-                } catch (error) {
-                  // Silently handle texture optimization errors
-                  console.warn('Texture optimization failed:', error)
-                }
-              }
-              
-              // Apply to all texture types
-              ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'].forEach(key => {
-                optimizeTexture(material[key])
-              })
-            })
-          }
+
+        if (child.material) {
+          const materials = Array.isArray(child.material) ? child.material : [child.material]
+          materials.forEach((material: any) => {
+            material.shadowSide = THREE.FrontSide
+          })
         }
-      })
-      
-      return clonedScene
-    }
+      }
+    })
+
+    return targetScene
   }, [scene, hasAnimations])
 
   // Store gltf and callbacks references to prevent reinitialization

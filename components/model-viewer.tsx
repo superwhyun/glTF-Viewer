@@ -116,7 +116,7 @@ export default function ModelViewer({
       
       <Canvas 
         shadows 
-        dpr={[1, Math.min(window.devicePixelRatio, 2)]} 
+        dpr={[1, 2]} 
         camera={{ 
           fov: 45, 
           near: 0.1, 
@@ -145,29 +145,39 @@ export default function ModelViewer({
           console.log('🎨 Canvas created with default camera position:', camera.position)
         }}
       >
+        {/* Performance Optimization */}
+        <ModelOptimizer />
+
+        {/* Custom Lighting System (base lights mount immediately, HDRI suspends independently) */}
+        <SceneLighting
+          intensity={lightingConfig.intensity}
+          environmentEnabled={lightingConfig.environmentEnabled}
+          ambientLightEnabled={lightingConfig.ambientLightEnabled}
+          directionalLightEnabled={lightingConfig.directionalLightEnabled}
+          colorTemperature={lightingConfig.colorTemperature}
+        />
+
+        {/* Ground Grid (optional) */}
+        <GroundGrid visible={showGrid} />
+
+        {/* Mount OrbitControls immediately so ModelAligner always has controls ready */}
+        <PassiveOrbitControls
+          makeDefault
+          enablePan={true}
+          enableZoom={true}
+          enableRotate={true}
+          enableDamping={false}
+          zoomSpeed={1.2}
+          panSpeed={1}
+          rotateSpeed={1}
+        />
+
+        {/* Model suspends independently from lighting/grid/controls */}
         <Suspense fallback={null}>
-          {/* Performance Optimization */}
-          <ModelOptimizer />
-          
-          {/* Direct lighting and model without Stage component */}
-          
-          {/* Custom Lighting System */}
-          <SceneLighting
-            intensity={lightingConfig.intensity}
-            environmentEnabled={lightingConfig.environmentEnabled}
-            ambientLightEnabled={lightingConfig.ambientLightEnabled}
-            directionalLightEnabled={lightingConfig.directionalLightEnabled}
-            colorTemperature={lightingConfig.colorTemperature}
-          />
-          
-          {/* Ground Grid (optional) */}
-          <GroundGrid visible={showGrid} />
-          
-          {/* Model */}
-          <Model 
-            url={modelUrl} 
+          <Model
+            url={modelUrl}
             fileName={fileName}
-            onLoad={handleModelLoad} 
+            onLoad={handleModelLoad}
             wireframe={wireframe}
             onAnimationInit={onAnimationInit}
             onAnimationUpdate={onAnimationUpdate}
@@ -176,19 +186,6 @@ export default function ModelViewer({
             isAnimationPlaying={isAnimationPlaying}
             autoAlign={autoAlign}
             externalMixer={externalMixer}
-          />
-          
-          <PassiveOrbitControls
-            makeDefault
-            enablePan={true}
-            enableZoom={true}
-            enableRotate={true}
-            enableDamping={false}
-            maxDistance={1000}
-            minDistance={0.01}
-            zoomSpeed={1.2}
-            panSpeed={1}
-            rotateSpeed={1}
           />
         </Suspense>
       </Canvas>
