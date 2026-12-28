@@ -1,6 +1,6 @@
 [package]
 name = "gltf-viewer"
-version = "0.1.0"
+version = "0.2.0"
 description = "Interactive 3D model viewer for GLTF, GLB, VRM, and VRMA files"
 authors = ["GLTF Viewer"]
 edition = "2021"

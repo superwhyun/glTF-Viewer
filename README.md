@@ -15,7 +15,8 @@ A modern, interactive 3D model viewer for GLTF, GLB, VRM, and VRMA files built w
 - **Dark/Light Theme**: Toggle between dark and light themes
 
 ### 🖥️ macOS Desktop App (Tauri v2)
-- **Lightweight Native Bundle**: Built with Tauri v2 (Rust + macOS WKWebView), ~11 MB `.app` / ~5 MB `.dmg`
+- **Lightweight Native Bundle**: Built with Tauri v2 (Rust + macOS WKWebView)
+- **Finder Quick Look Preview (Spacebar)**: Press **Space** in Finder to inspect `.glb`, `.vrm`, `.vrma`, and self-contained `.gltf` files in an interactive 3D preview (orbit, zoom, wireframe, grid, animation playback)
 - **Finder Integration**: Double-click or use **Open With** for `.glb`, `.gltf`, `.vrm`, and `.vrma` files directly from Finder
 - **Multi-file `.gltf` Local Loading**: Load `.gltf` models with external `.bin` buffers and relative texture paths via a scoped local `model://` protocol
 - **Fully Offline**: Bundled Draco decoder (`public/draco/`) and HDRI environment map (`public/hdri/potsdamer_platz_1k.hdr`) with zero external CDN requirements
@@ -46,7 +47,9 @@ Prebuilt macOS installers (Apple Silicon / `arm64`, macOS 12.0+) are available o
 
 1. Download `GLTF-Viewer-<version>-macOS-AppleSilicon.dmg` from [Releases](https://github.com/superwhyun/glTF-Viewer/releases/latest).
 2. Open the `.dmg` and drag **GLTF Viewer.app** into your `Applications` folder.
-3. Because local builds use ad-hoc signing, if macOS displays a security warning on first launch, go to **System Settings → Privacy & Security** and click **Open Anyway**.
+3. Launch **GLTF Viewer.app** once so macOS registers the embedded Quick Look Preview Extension (`GLTF Viewer Quick Look`).
+4. Because local builds use ad-hoc signing, if macOS displays a security warning on first launch, go to **System Settings → Privacy & Security** and click **Open Anyway**.
+5. In Finder, select any `.glb`, `.vrm`, `.vrma`, or self-contained `.gltf` file and press **Space** to preview it in 3D. (Note: `.gltf` files referencing external `.bin`/texture files are restricted by the macOS Quick Look sandbox—click **Open with GLTF Viewer** in the Quick Look title bar for full multi-file loading.)
 
 ## 🚀 Getting Started
 
@@ -86,12 +89,18 @@ npm run dev
 npm run tauri:dev
 ```
 
-2. Build production `.app` and `.dmg` bundles:
+2. Build production `.app` and `.dmg` bundles **with the Finder Quick Look Preview Extension**:
 ```bash
-npm run tauri:build
+npm run tauri:build:macos
 ```
-   - `.app` bundle: `src-tauri/target/release/bundle/macos/GLTF Viewer.app`
+   - `.app` bundle: `src-tauri/target/release/bundle/macos/GLTF Viewer.app` (includes `Contents/PlugIns/GLTFQuickLookPreview.appex`)
    - `.dmg` installer: `src-tauri/target/release/bundle/dmg/GLTF Viewer_<version>_aarch64.dmg`
+   - Optional code signing & notarization for distribution:
+     ```bash
+     APPLE_SIGNING_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
+     APPLE_NOTARY_PROFILE="your-notary-profile" \
+     npm run tauri:build:macos
+     ```
 
 ## 📁 Project Structure
 
@@ -115,7 +124,10 @@ glTFViewer/
 │   └── vrm/               # VRM / VRMA components
 ├── hooks/                 # Custom React hooks
 ├── lib/                   # Utility functions & desktop-bridge.ts
+├── macos/                 # macOS Quick Look Preview Extension (Swift)
 ├── public/                # Static assets (bundled draco/ & hdri/)
+├── quicklook-web/         # Lightweight Three.js Quick Look viewer bundle
+├── scripts/               # macOS Quick Look & DMG packaging scripts
 ├── src-tauri/             # Tauri v2 Rust backend, macOS Info.plist & icons
 ├── styles/                # Style files
 └── vibe-spec/             # Project specifications

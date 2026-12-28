@@ -123,3 +123,6 @@ public/robots.txt
 
 # Tauri build output
 src-tauri/target/
+
+# macOS Quick Look build output
+macos/quicklook-preview/dist/

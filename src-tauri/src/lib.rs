@@ -10,6 +10,8 @@ use tauri::http::{header, Method, Response, StatusCode};
 use tauri::{Emitter, Manager, State};
 
 const SUPPORTED_EXTENSIONS: [&str; 4] = ["gltf", "glb", "vrm", "vrma"];
+const QUICKLOOK_EXTENSION_ID: &str = "com.gltfviewer.app.quicklook-preview";
+const QUICKLOOK_APPEX_NAME: &str = "GLTFQuickLookPreview.appex";
 const MAX_GLB_JSON_CHUNK_BYTES: usize = 64 * 1024 * 1024;
 const GLB_MAGIC: u32 = 0x4654_6C67; // "glTF"
 const GLB_JSON_CHUNK_TYPE: u32 = 0x4E4F_534A; // "JSON"
@@ -256,6 +258,64 @@ fn build_error_response(status: StatusCode, message: &str) -> Response<Vec<u8>> 
         .unwrap_or_else(|_| Response::new(Vec::new()))
 }
 
+pub fn resolve_embedded_quicklook_appex(exe_path: &Path) -> Option<PathBuf> {
+    let macos_dir = exe_path.parent()?;
+    if macos_dir.file_name().and_then(|n| n.to_str()) != Some("MacOS") {
+        return None;
+    }
+    let contents_dir = macos_dir.parent()?;
+    if contents_dir.file_name().and_then(|n| n.to_str()) != Some("Contents") {
+        return None;
+    }
+    Some(contents_dir.join("PlugIns").join(QUICKLOOK_APPEX_NAME))
+}
+
+pub fn is_quicklook_registered_and_enabled(pluginkit_output: &str, appex_path: &Path) -> bool {
+    let expected_path = appex_path.to_string_lossy();
+    pluginkit_output.lines().any(|line| {
+        let trimmed = line.trim_start();
+        trimmed.starts_with('+')
+            && trimmed.contains(QUICKLOOK_EXTENSION_ID)
+            && trimmed.contains(expected_path.as_ref())
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn register_quicklook_extension_if_needed() {
+    use std::process::Command;
+
+    let Ok(exe_path) = std::env::current_exe() else {
+        return;
+    };
+    let resolved_exe = std::fs::canonicalize(&exe_path).unwrap_or(exe_path);
+    let Some(appex_path) = resolve_embedded_quicklook_appex(&resolved_exe) else {
+        return;
+    };
+    if !appex_path.is_dir() {
+        return;
+    }
+    let canonical_appex = std::fs::canonicalize(&appex_path).unwrap_or(appex_path);
+
+    if let Ok(output) = Command::new("/usr/bin/pluginkit")
+        .args(["-m", "-v", "-i", QUICKLOOK_EXTENSION_ID])
+        .output()
+    {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        if is_quicklook_registered_and_enabled(&stdout, &canonical_appex) {
+            return;
+        }
+    }
+
+    let _ = Command::new("/usr/bin/pluginkit")
+        .arg("-a")
+        .arg(&canonical_appex)
+        .output();
+    let _ = Command::new("/usr/bin/pluginkit")
+        .args(["-e", "use", "-i", QUICKLOOK_EXTENSION_ID])
+        .output();
+    let _ = Command::new("/usr/bin/qlmanage").arg("-r").output();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -316,6 +376,9 @@ pub fn run() {
                 .unwrap_or_else(|_| Response::new(Vec::new()))
         })
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            std::thread::spawn(register_quicklook_extension_if_needed);
+
             // Support opening a model passed via CLI args (e.g. `open -a "GLTF Viewer" model.glb`)
             let cli_paths: Vec<PathBuf> = std::env::args_os()
                 .skip(1)
@@ -421,5 +484,33 @@ mod tests {
         assert!(is_supported_model_file(Path::new("mesh.glb")));
         assert!(!is_supported_model_file(Path::new("texture.png")));
         assert!(!is_supported_model_file(Path::new("README.md")));
+    }
+
+    #[test]
+    fn resolves_embedded_quicklook_appex_path() {
+        let exe = Path::new("/Applications/GLTF Viewer.app/Contents/MacOS/gltf-viewer");
+        assert_eq!(
+            resolve_embedded_quicklook_appex(exe),
+            Some(PathBuf::from(
+                "/Applications/GLTF Viewer.app/Contents/PlugIns/GLTFQuickLookPreview.appex"
+            ))
+        );
+
+        let dev_exe = Path::new("/Users/tester/repo/src-tauri/target/debug/gltf-viewer");
+        assert_eq!(resolve_embedded_quicklook_appex(dev_exe), None);
+    }
+
+    #[test]
+    fn detects_enabled_quicklook_registration_for_current_bundle() {
+        let appex = Path::new(
+            "/Applications/GLTF Viewer.app/Contents/PlugIns/GLTFQuickLookPreview.appex",
+        );
+        let enabled_output = "+    com.gltfviewer.app.quicklook-preview(0.2.0)\tUUID\t2026-12-28\t/Applications/GLTF Viewer.app/Contents/PlugIns/GLTFQuickLookPreview.appex\n";
+        let disabled_output = "-    com.gltfviewer.app.quicklook-preview(0.2.0)\tUUID\t2026-12-28\t/Applications/GLTF Viewer.app/Contents/PlugIns/GLTFQuickLookPreview.appex\n";
+        let other_path_output = "+    com.gltfviewer.app.quicklook-preview(0.2.0)\tUUID\t2026-12-28\t/Users/tester/Downloads/GLTF Viewer.app/Contents/PlugIns/GLTFQuickLookPreview.appex\n";
+
+        assert!(is_quicklook_registered_and_enabled(enabled_output, appex));
+        assert!(!is_quicklook_registered_and_enabled(disabled_output, appex));
+        assert!(!is_quicklook_registered_and_enabled(other_path_output, appex));
     }
 }
